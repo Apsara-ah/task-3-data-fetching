@@ -1,54 +1,57 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./App.css";
 
 function App() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [retryCount, setRetryCount] = useState(0);
 
-  useEffect(() => {
+  const controllerRef = useRef(null);
+
+  async function fetchUsers() {
+    // Stop any previous request
+    controllerRef.current?.abort();
+
     const controller = new AbortController();
+    controllerRef.current = controller;
 
-    async function fetchUsers() {
-      setLoading(true);
-      setError("");
+    setLoading(true);
+    setError("");
 
-      try {
-        const response = await fetch(
-          "https://jsonplaceholder.typicode.com/users",
-          { signal: controller.signal }
-        );
+    try {
+      const response = await fetch(
+        "https://jsonplaceholder.typicode.com/users",
+        { signal: controller.signal }
+      );
 
-        if (!response.ok) {
-          throw new Error("Failed to fetch users");
-        }
+      if (!response.ok) {
+        throw new Error("Failed to fetch users");
+      }
 
-        const data = await response.json();
+      const data = await response.json();
 
-        if (!controller.signal.aborted) {
-          setUsers(data);
-        }
-      } catch (err) {
-        if (err.name !== "AbortError") {
-          setError("Unable to load users. Please try again.");
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
+      if (!controller.signal.aborted) {
+        setUsers(data);
+      }
+    } catch (err) {
+      if (err.name !== "AbortError") {
+        setError("Unable to load users. Please try again.");
+      }
+    } finally {
+      if (!controller.signal.aborted) {
+        setLoading(false);
       }
     }
+  }
 
+  useEffect(() => {
     fetchUsers();
 
-    return () => controller.abort();
-  }, [retryCount]);
-
-  function handleRetry() {
-    setRetryCount((count) => count + 1);
-  }
+    return () => {
+      controllerRef.current?.abort();
+    };
+  }, []);
 
   return (
     <div className="container">
@@ -60,7 +63,7 @@ function App() {
       {error && (
         <div>
           <p>{error}</p>
-          <button onClick={handleRetry}>Retry</button>
+          <button onClick={fetchUsers}>Retry</button>
         </div>
       )}
 
